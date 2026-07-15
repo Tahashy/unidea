@@ -85,7 +85,9 @@ create table public.mensajes (
   id uuid primary key default gen_random_uuid(),
   grupo_id uuid references public.grupos on delete cascade not null,
   user_id uuid references auth.users not null,
-  contenido text not null,
+  contenido text,
+  archivo_url text,
+  archivo_tipo text,
   created_at timestamptz default now()
 );
 
@@ -170,3 +172,21 @@ set search_path = public
 as $$
   select id, nombre from public.grupos where codigo = codigo_ingresado;
 $$;
+
+-- ==========================================
+-- 8. STORAGE (ARCHIVOS ADJUNTOS)
+-- ==========================================
+-- Crear el bucket de almacenamiento (asegúrate de que "storage" schema exista o créalo desde el dashboard)
+insert into storage.buckets (id, name, public) 
+values ('adjuntos', 'adjuntos', true)
+on conflict (id) do nothing;
+
+-- Políticas para permitir subida y lectura de archivos en el bucket "adjuntos"
+create policy "Cualquiera puede leer los adjuntos"
+  on storage.objects for select
+  using ( bucket_id = 'adjuntos' );
+
+create policy "Usuarios autenticados pueden subir adjuntos"
+  on storage.objects for insert
+  with check ( bucket_id = 'adjuntos' and auth.uid() = owner );
+

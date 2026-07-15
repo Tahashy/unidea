@@ -4,16 +4,16 @@ import { ModalGrupo } from '../components/ui/ModalGrupo';
 import { 
   misGrupos, crearGrupo, unirseGrupo, 
   obtenerTareas, crearTarea, actualizarEstadoTarea,
-  obtenerMensajes, enviarMensaje 
+  obtenerMensajes, enviarMensaje, subirArchivoMensaje 
 } from '../lib/api/equipos';
 import { supabase } from '../lib/supabase';
 import { 
   Users, Plus, LogIn, ChevronLeft, Send, 
-  CheckCircle2, Clock, Circle
+  CheckCircle2, Clock, Circle, Paperclip, File, X, Download
 } from 'lucide-react';
 
 export function Equipos() {
-  const { user } = useAuth();
+  const { user, isPremium } = useAuth();
   const [grupos, setGrupos] = useState([]);
   const [loading, setLoading] = useState(true);
   
@@ -55,6 +55,7 @@ export function Equipos() {
         grupo={activeGroup} 
         onBack={() => setActiveGroup(null)} 
         user={user} 
+        isPremium={isPremium}
       />
     );
   }
@@ -136,12 +137,15 @@ export function Equipos() {
 }
 
 // Workspace Component (Kanban + Chat)
-function Workspace({ grupo, onBack, user }) {
+function Workspace({ grupo, onBack, user, isPremium }) {
   const [tareas, setTareas] = useState([]);
   const [mensajes, setMensajes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [nuevaTarea, setNuevaTarea] = useState('');
   const [nuevoMensaje, setNuevoMensaje] = useState('');
+  const [archivoSeleccionado, setArchivoSeleccionado] = useState(null);
+  const [subiendoArchivo, setSubiendoArchivo] = useState(false);
+  const fileInputRef = useRef(null);
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
@@ -227,12 +231,25 @@ function Workspace({ grupo, onBack, user }) {
 
   const handleEnviarMensaje = async (e) => {
     e.preventDefault();
-    if (!nuevoMensaje.trim()) return;
+    if (!nuevoMensaje.trim() && !archivoSeleccionado) return;
     try {
-      await enviarMensaje(grupo.id, nuevoMensaje, user.id);
+      setSubiendoArchivo(true);
+      let archivoUrl = null;
+      let archivoTipo = null;
+      
+      if (archivoSeleccionado) {
+        const result = await subirArchivoMensaje(archivoSeleccionado, grupo.id);
+        archivoUrl = result.url;
+        archivoTipo = result.tipo;
+      }
+      
+      await enviarMensaje(grupo.id, nuevoMensaje, user.id, archivoUrl, archivoTipo);
       setNuevoMensaje('');
+      setArchivoSeleccionado(null);
     } catch (error) {
       console.error('Error al enviar mensaje:', error);
+    } finally {
+      setSubiendoArchivo(false);
     }
   };
 
@@ -366,12 +383,23 @@ function Workspace({ grupo, onBack, user }) {
                   <span className="text-[10px] text-gray-500 mb-1 px-1">
                     {isMine ? 'Tú' : 'Compañero'}
                   </span>
-                  <div className={`px-4 py-2 rounded-2xl max-w-[85%] text-sm ${
+                  <div className={`px-4 py-2 rounded-2xl max-w-[85%] text-sm flex flex-col gap-2 ${
                     isMine 
                       ? 'bg-purple-600 text-white rounded-tr-sm' 
                       : 'bg-[#2e2d36] text-gray-200 rounded-tl-sm'
                   }`}>
-                    {msg.contenido}
+                    {isPremium && msg.archivo_url && (
+                      msg.archivo_tipo?.startsWith('image/') ? (
+                        <img src={msg.archivo_url} alt="Adjunto" className="max-w-full rounded-lg" />
+                      ) : (
+                        <a href={msg.archivo_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 bg-black/20 p-2 rounded-lg hover:bg-black/30 transition-colors">
+                          <File size={16} />
+                          <span className="truncate max-w-[150px]">Archivo adjunto</span>
+                          <Download size={16} className="ml-auto" />
+                        </a>
+                      )
+                    )}
+                    {msg.contenido && <span>{msg.contenido}</span>}
                   </div>
                 </div>
               );
@@ -379,21 +407,54 @@ function Workspace({ grupo, onBack, user }) {
             <div ref={messagesEndRef} />
           </div>
 
-          <form onSubmit={handleEnviarMensaje} className="p-3 border-t border-white/5 bg-white/5 flex gap-2">
-            <input
-              type="text"
-              value={nuevoMensaje}
-              onChange={(e) => setNuevoMensaje(e.target.value)}
-              placeholder="Escribe un mensaje..."
-              className="flex-1 bg-[#0f0e13] border border-[#2e2d36] rounded-full px-4 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
-            />
-            <button 
-              type="submit"
-              disabled={!nuevoMensaje.trim()}
-              className="bg-purple-600 hover:bg-purple-700 text-white p-2 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
-            >
-              <Send size={18} className={nuevoMensaje.trim() ? "translate-x-px -translate-y-px" : ""} />
-            </button>
+          <form onSubmit={handleEnviarMensaje} className="p-3 border-t border-white/5 bg-white/5 flex flex-col gap-2">
+            {archivoSeleccionado && (
+              <div className="flex items-center gap-2 bg-purple-500/20 text-purple-300 p-2 rounded-lg text-xs">
+                <File size={14} />
+                <span className="truncate max-w-[150px]">{archivoSeleccionado.name}</span>
+                <button type="button" onClick={() => setArchivoSeleccionado(null)} className="ml-auto hover:text-white">
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+            <div className="flex gap-2 items-center">
+              {isPremium && (
+                <button 
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="text-gray-400 hover:text-purple-400 p-2 rounded-full transition-colors"
+                  disabled={subiendoArchivo}
+                >
+                  <Paperclip size={18} />
+                </button>
+              )}
+              {isPremium && (
+                <input 
+                  type="file" 
+                  ref={fileInputRef} 
+                  className="hidden" 
+                  onChange={(e) => {
+                    if (e.target.files[0]) setArchivoSeleccionado(e.target.files[0]);
+                    e.target.value = null;
+                  }}
+                />
+              )}
+              <input
+                type="text"
+                value={nuevoMensaje}
+                onChange={(e) => setNuevoMensaje(e.target.value)}
+                placeholder="Escribe un mensaje..."
+                disabled={subiendoArchivo}
+                className="flex-1 bg-[#0f0e13] border border-[#2e2d36] rounded-full px-4 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 disabled:opacity-50"
+              />
+              <button 
+                type="submit"
+                disabled={(!nuevoMensaje.trim() && !archivoSeleccionado) || subiendoArchivo}
+                className="bg-purple-600 hover:bg-purple-700 text-white p-2 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
+              >
+                <Send size={18} className={(nuevoMensaje.trim() || archivoSeleccionado) ? "translate-x-px -translate-y-px" : ""} />
+              </button>
+            </div>
           </form>
         </div>
 

@@ -1,10 +1,10 @@
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Calendar, Users, FileText, LogOut, X } from 'lucide-react';
+import { LayoutDashboard, Calendar, Users, FileText, LogOut, X, Sparkles, BrainCircuit } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 
 export function Sidebar({ isOpen, setIsOpen }) {
-  const { user } = useAuth();
+  const { user, isPremium, setIsPremium } = useAuth();
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -16,6 +16,10 @@ export function Sidebar({ isOpen, setIsOpen }) {
     { name: 'Equipos', icon: Users, path: '/equipos' },
     { name: 'Notas', icon: FileText, path: '/notas' },
   ];
+
+  if (isPremium) {
+    navItems.push({ name: 'Tutor IA', icon: BrainCircuit, path: '/tutor' });
+  }
 
   return (
     <>
@@ -66,6 +70,19 @@ export function Sidebar({ isOpen, setIsOpen }) {
         </nav>
 
         <div className="p-4 border-t border-[#2e2d36] mt-auto">
+          <div className="flex items-center justify-between px-4 py-3 mb-4 bg-purple-900/10 rounded-xl border border-purple-500/20">
+            <div className="flex items-center gap-2 text-purple-300">
+              <Sparkles size={16} />
+              <span className="text-sm font-medium">Premium</span>
+            </div>
+            <button 
+              onClick={() => setIsPremium(!isPremium)}
+              className={`w-10 h-5 rounded-full relative transition-colors ${isPremium ? 'bg-purple-500' : 'bg-gray-600'}`}
+            >
+              <div className={`w-3 h-3 bg-white rounded-full absolute top-1 transition-transform ${isPremium ? 'translate-x-6' : 'translate-x-1'}`} />
+            </button>
+          </div>
+
           <div className="flex items-center gap-3 px-4 py-3 mb-2">
             <div className="w-8 h-8 rounded-full bg-purple-500 flex items-center justify-center text-white font-bold flex-shrink-0">
               {user?.email?.charAt(0).toUpperCase() || 'U'}

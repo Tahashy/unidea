@@ -2,11 +2,11 @@ import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { ModalNota } from '../components/ui/ModalNota';
 import { obtenerNotas, agregarNota, eliminarNota } from '../lib/api/notas';
-import { GraduationCap, AlertTriangle, Plus, Trash2, TrendingUp, BookOpen } from 'lucide-react';
+import { GraduationCap, AlertTriangle, Plus, Trash2, TrendingUp, BookOpen, Target } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export function Notas() {
-  const { user } = useAuth();
+  const { user, isPremium } = useAuth();
   const [notas, setNotas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -66,12 +66,15 @@ export function Notas() {
       grupos[n.curso].sumaPesos += Number(n.peso);
     });
 
-    // Calcular promedio ponderado para cada curso
+      // Calcular promedio ponderado para cada curso
     Object.values(grupos).forEach(curso => {
       let sumaPonderada = 0;
       curso.notas.forEach(n => {
         sumaPonderada += Number(n.nota) * (Number(n.peso) / 100);
       });
+      
+      curso.notaAcumulada = sumaPonderada;
+      curso.pesoRestante = Math.max(0, 100 - curso.sumaPesos);
       
       // Si la suma de pesos es mayor a 0, proyectar el promedio actual
       // (asume que el peso restante se ponderará después, esto da el promedio actual basado en lo evaluado)
@@ -195,6 +198,25 @@ export function Notas() {
                   ))}
                 </div>
               </div>
+              
+              {isPremium && curso.pesoRestante > 0 && (
+                <div className="p-4 bg-purple-900/10 border-t border-purple-500/20 flex flex-col gap-3">
+                  <div className="flex items-center gap-2 text-purple-300 mb-1">
+                    <Target size={16} />
+                    <span className="text-sm font-semibold">Simulador (Falta evaluar {curso.pesoRestante}%)</span>
+                  </div>
+                  
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-400">Nota para aprobar (10.5)</span>
+                    <NotaNecesaria target={10.5} acumulada={curso.notaAcumulada} restante={curso.pesoRestante} />
+                  </div>
+                  
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-400">Nota para un buen promedio (15.0)</span>
+                    <NotaNecesaria target={15} acumulada={curso.notaAcumulada} restante={curso.pesoRestante} />
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -208,4 +230,18 @@ export function Notas() {
       />
     </div>
   );
+}
+
+// Componente auxiliar para el simulador
+function NotaNecesaria({ target, acumulada, restante }) {
+  const needed = (target - acumulada) / (restante / 100);
+  
+  if (needed > 20) {
+    return <span className="font-bold text-red-400 bg-red-500/10 px-2 py-1 rounded">Imposible (&gt;20)</span>;
+  }
+  if (needed <= 0) {
+    return <span className="font-bold text-green-400 bg-green-500/10 px-2 py-1 rounded">Logrado 🎉</span>;
+  }
+  
+  return <span className="font-bold text-white bg-purple-500/20 px-2 py-1 rounded border border-purple-500/30">{needed.toFixed(2)}</span>;
 }

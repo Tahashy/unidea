@@ -6,6 +6,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Equipos } from './pages/Equipos';
 import { Notas } from './pages/Notas';
 import { Calendario } from './pages/Calendario';
+import { TutorIA } from './pages/TutorIA';
 import { Toaster } from 'react-hot-toast';
 
 function App() {
@@ -33,6 +34,7 @@ function App() {
             <Route path="equipos" element={<Equipos />} />
             <Route path="notas" element={<Notas />} />
             <Route path="calendario" element={<Calendario />} />
+            <Route path="tutor" element={<TutorIA />} />
           </Route>
         </Routes>
       </Router>

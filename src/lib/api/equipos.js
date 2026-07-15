@@ -112,13 +112,40 @@ export async function obtenerMensajes(grupoId) {
   return data;
 }
 
-export async function enviarMensaje(grupoId, contenido, userId) {
+export async function enviarMensaje(grupoId, contenido, userId, archivoUrl = null, archivoTipo = null) {
+  const payload = { grupo_id: grupoId, contenido, user_id: userId };
+  if (archivoUrl) payload.archivo_url = archivoUrl;
+  if (archivoTipo) payload.archivo_tipo = archivoTipo;
+
   const { data, error } = await supabase
     .from('mensajes')
-    .insert([{ grupo_id: grupoId, contenido, user_id: userId }])
+    .insert([payload])
     .select()
     .single();
 
   if (error) throw error;
   return data;
+}
+
+export async function subirArchivoMensaje(archivo, grupoId) {
+  const fileExt = archivo.name.split('.').pop();
+  const fileName = `${grupoId}/${Math.random().toString(36).substring(2)}_${Date.now()}.${fileExt}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from('adjuntos')
+    .upload(fileName, archivo, {
+      cacheControl: '3600',
+      upsert: false
+    });
+
+  if (uploadError) throw uploadError;
+
+  const { data: publicUrlData } = supabase.storage
+    .from('adjuntos')
+    .getPublicUrl(fileName);
+
+  return {
+    url: publicUrlData.publicUrl,
+    tipo: archivo.type
+  };
 }
